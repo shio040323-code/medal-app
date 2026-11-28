@@ -624,6 +624,56 @@ img.noimage{
 
 
 #appVersion{display:inline-block;font-size:11px;color:#666;background:#f2f2f2;border:1px solid #ccc;border-radius:10px;padding:2px 7px;margin-left:4px;white-space:nowrap;}
+
+/* Supabaseログインを操作ボタン類の下に横長バーで配置 */
+.cloud-panel{
+  position:static;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 10px;
+  width:100%;
+  max-width:none;
+  box-sizing:border-box;
+  margin-top:7px;
+  padding:7px 9px;
+  border:1px solid #bbb;
+  border-radius:8px;
+  background:#f7f8fa;
+  box-shadow:none;
+  font-size:13px;
+}
+.cloud-status{
+  font-weight:bold;
+  flex:0 0 auto;
+  margin:0;
+}
+.cloud-login-area{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px;
+}
+.cloud-panel input{
+  width:170px;
+  max-width:38vw;
+  box-sizing:border-box;
+  padding:7px 8px;
+  margin:0;
+  font-size:14px;
+}
+.cloud-panel button{
+  margin:0;
+  min-height:34px;
+  padding:5px 10px;
+}
+@media(max-width:520px){
+  .cloud-panel{align-items:flex-start;gap:6px;}
+  .cloud-status{flex-basis:100%;}
+  .cloud-login-area{width:100%;}
+  .cloud-panel input{flex:1 1 130px;min-width:0;max-width:none;}
+}
+
 </style>
 </head>
 
@@ -655,7 +705,7 @@ style="
 <button id="missingBtn">欠番</button>
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.4</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.5</span>
 <button onclick="clearFilters()">□</button>
 <div class="legend">
   L:ﾗﾝﾄﾞ　S:ｼｰ　B:ﾎﾞﾝﾎﾞﾔｰｼﾞｭ　D:ﾘｿﾞｰﾄﾗｲﾝ　H:ﾎﾃﾙ　A:特別付録　LS:共通
@@ -668,6 +718,15 @@ style="
 <select id="nameSelect">
   <option value="">すべて</option>
 </select>
+<div id="cloudPanel" class="cloud-panel">
+  <div id="cloudStatus" class="cloud-status">☁ 未ログイン（2bookは端末内の一時保存）</div>
+  <div id="cloudLoginArea" class="cloud-login-area">
+    <input id="cloudEmail" type="email" placeholder="メールアドレス">
+    <input id="cloudPassword" type="password" placeholder="パスワード">
+    <button id="cloudLogin" type="button">Supabaseログイン</button>
+  </div>
+  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
+</div>
 </div>
 
 <!-- iPad用 メダル管理チェックリスト -->
@@ -756,15 +815,7 @@ style="
 </div>
 
 <div class="grid" id="grid"></div>
-<div id="cloudPanel" style="position:fixed;right:10px;top:10px;z-index:1500;background:#fff;border:1px solid #bbb;border-radius:10px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:13px;max-width:320px;">
-  <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
-  <div id="cloudLoginArea">
-    <input id="cloudEmail" type="email" placeholder="メールアドレス" style="width:145px;max-width:145px;padding:6px;margin:2px;">
-    <input id="cloudPassword" type="password" placeholder="パスワード" style="width:145px;max-width:145px;padding:6px;margin:2px;">
-    <button id="cloudLogin" type="button">Supabaseログイン</button>
-  </div>
-  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
-</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const locationGroups = {
