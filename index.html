@@ -691,7 +691,7 @@ style="
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.12</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.13</span>
 <button onclick="clearFilters()">□</button>
 <div id="cloudPanel" style="position:relative;display:block;z-index:10;background:transparent;border:0;border-radius:0;padding:4px 0;margin:8px 0 4px;box-shadow:none;font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
   <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
@@ -3031,10 +3031,9 @@ function renderMonthlyDetail(month) {
     const heading=document.createElement("strong"); heading.textContent=`${row.medal_number}枚目`;
     const idLabel=document.createElement("label"); idLabel.textContent="管理番号（画像番号から自動表示）";
     const medalId=document.createElement("input"); medalId.type="text"; medalId.placeholder="画像番号を入力すると表示されます"; medalId.value=String(row.name||""); medalId.readOnly=true;
-    const medalName=document.createElement("div"); medalName.className="monthly-medal-name"; medalName.style.cssText="font-size:13px;font-weight:700;margin:3px 0 8px;min-height:18px;color:#444";
     const imageLabel=document.createElement("label"); imageLabel.textContent="画像番号";
     const number=document.createElement("input"); number.type="text"; number.inputMode="numeric"; number.placeholder="例：0123"; number.value=String(row.image_url||"");
-    const img=document.createElement("img"); img.alt="メダル画像"; img.style.width="100%"; img.style.display="block"; img.style.objectFit="contain"; img.src="./noimage.png";
+    const img=document.createElement("img"); img.alt="メダル画像"; img.style.width="100%"; img.style.display="block"; img.style.objectFit="contain"; img.style.background="#fff"; img.classList.add("noimage"); img.src="./noimage.png";
     const acquiredLabel=document.createElement("label"); acquiredLabel.className="monthly-acquired";
     const acquired=document.createElement("input"); acquired.type="checkbox"; acquired.checked=!!row.acquired;
     acquiredLabel.append(acquired,document.createTextNode("取得済み"));
@@ -3042,27 +3041,25 @@ function renderMonthlyDetail(month) {
       const imageNo = number.value.trim().normalize("NFKC").replace(/\D/g,"");
       if (!imageNo) {
         medalId.value=""; card.dataset.medalId="";
-        medalName.textContent="画像番号を入力してください";
         return;
       }
       const found = findMonthlyMasterByImageNumber(imageNo);
       if (!found) {
         medalId.value=""; card.dataset.medalId="";
-        medalName.textContent="該当する画像番号がありません（data.jsonを確認してください）";
         return;
       }
       const canonicalId = String(found.id || found.code || found.managementId || found.management_id || found["管理番号"] || "").trim();
       medalId.value=canonicalId;
       card.dataset.medalId=canonicalId;
-      medalName.textContent=`管理番号：${canonicalId} ／ メダル名：${found.name || "（名称なし）"}`;
     }
     function showImage(){
       const imageNo=number.value.trim().replace(/\D/g,"");
-      if(!imageNo){img.src="./noimage.png";return;}
+      if(!imageNo){img.onload=null;img.onerror=null;img.classList.add("noimage");img.style.background="#fff";img.src="./noimage.png";return;}
+      img.classList.remove("noimage"); img.style.background="#fff";
       img.onload=()=>{
         if (img.naturalWidth > 0 && !img.src.endsWith("/noimage.png")) acquired.checked=true;
       };
-      img.onerror=()=>{img.onerror=null;img.onload=null;img.src="./noimage.png";};
+      img.onerror=()=>{img.onerror=null;img.onload=null;img.classList.add("noimage");img.style.background="#fff";img.src="./noimage.png";};
       img.src=`./images/${imageNo}.webp`;
     }
     number.addEventListener("input",()=>{
@@ -3077,10 +3074,9 @@ function renderMonthlyDetail(month) {
     clearButton.addEventListener("click",()=>{
       if(!confirm(`${row.medal_number}枚目の登録情報を削除しますか？`)) return;
       medalId.value=""; number.value=""; number.dataset.userEdited="";
-      card.dataset.medalId=""; acquired.checked=false; img.onload=null; img.onerror=null; img.src="./noimage.png";
-      medalName.textContent="管理番号を入力してください";
+      card.dataset.medalId=""; acquired.checked=false; img.onload=null; img.onerror=null; img.classList.add("noimage"); img.style.background="#fff"; img.src="./noimage.png";
     });
-    card.append(heading,idLabel,medalId,medalName,imageLabel,number,img,acquiredLabel,clearButton); grid.appendChild(card);
+    card.append(heading,idLabel,medalId,imageLabel,number,img,acquiredLabel,clearButton); grid.appendChild(card);
   });
   document.getElementById("monthlyMessage").textContent="";
 }
