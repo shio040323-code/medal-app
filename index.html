@@ -691,7 +691,7 @@ style="
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.11</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.12</span>
 <button onclick="clearFilters()">□</button>
 <div id="cloudPanel" style="position:relative;display:block;z-index:10;background:transparent;border:0;border-radius:0;padding:4px 0;margin:8px 0 4px;box-shadow:none;font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
   <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
@@ -2849,31 +2849,55 @@ function monthlySourceRecords(year) {
 }
 function monthlyRowsForMonth(month) {
   const records = monthlySourceRecords(monthlyYearValue()).filter(item => item._monthlyMonth === month);
-  // マンスリーは各月3枚固定。元データが1枚でも空き枠を補って3枠表示する。
   return [1,2,3].map(number => {
     const saved = monthlyMedalRows.find(row => Number(row.month)===Number(month) && Number(row.medal_number)===number);
+    const isCleared = !!saved && String(saved.name || "") === "__MONTHLY_CLEARED__";
     const source = records[number-1] || null;
-    // Supabaseに行が存在する場合は空欄も「削除済み」として尊重する。
-    // saved がない場合だけ data.json の初期値を使う。
-    const managementId = saved ? String(saved.name || "") : String(source?.id || "");
+    const managementId = isCleared ? "" : (saved ? String(saved.name || "") : String(source?.id || ""));
     const defaultNumber = managementId ? managementId.split("-").pop().replace(/\D/g,"") : "";
-    return {year:monthlyYearValue(),month,medal_number:number,name:managementId,image_url:saved ? String(saved.image_url || "") : defaultNumber,acquired:saved ? !!saved.acquired : false,source};
+    return {year:monthlyYearValue(),month,medal_number:number,name:managementId,
+      image_url:isCleared ? "" : (saved ? String(saved.image_url || "") : defaultNumber),
+      acquired:isCleared ? false : (saved ? !!saved.acquired : false),source};
   });
 }
 function normalizeMonthlyId(value) {
-  return String(value || "").normalize("NFKC").toLowerCase().replace(/[\s‐‑‒–—-]/g, "");
+  return String(value || "").normalize("NFKC").toUpperCase().replace(/[\s‐‑‒–—-]/g, "");
 }
 function findMonthlyMasterById(id) {
   const key = normalizeMonthlyId(id);
   if (!key) return null;
-  const source = Array.isArray(masterData) ? masterData : [];
-  const merged = Array.isArray(data) ? data : [];
-  const candidates = [...source, ...merged];
-  // id / code のどちらに管理番号が入っていても検索。ハイフン・空白・全角半角は無視。
-  return candidates.find(item =>
-    normalizeMonthlyId(item.id) === key ||
-    normalizeMonthlyId(item.code) === key
-  ) || null;
+  const pools = [masterData, data, addedData];
+  const seen = new Set();
+  for (const pool of pools) {
+    if (!Array.isArray(pool)) continue;
+    for (const item of pool) {
+      if (!item || seen.has(item)) continue;
+      seen.add(item);
+      const keys = [item.id,item.code,item.managementId,item.management_id,item["管理番号"]];
+      if (keys.some(value => normalizeMonthlyId(value) === key)) return item;
+    }
+  }
+  return null;
+}
+function findMonthlyMasterByImageNumber(imageNumber) {
+  const target = String(imageNumber || "").normalize("NFKC").replace(/\D/g, "");
+  if (!target) return null;
+  const pools = [masterData, data, addedData];
+  const seen = new Set();
+  for (const pool of pools) {
+    if (!Array.isArray(pool)) continue;
+    for (const item of pool) {
+      if (!item || seen.has(item)) continue;
+      seen.add(item);
+      const ids = [item.id,item.code,item.managementId,item.management_id,item["管理番号"]];
+      for (const value of ids) {
+        const id = String(value || "").normalize("NFKC").toUpperCase().trim();
+        const match = id.match(/(?:^|[-_])(\d+)$/);
+        if (match && match[1].replace(/^0+(?=\d)/, "") === target.replace(/^0+(?=\d)/, "")) return item;
+      }
+    }
+  }
+  return null;
 }
 
 function openMonthlyMedals() {
@@ -3005,8 +3029,8 @@ function renderMonthlyDetail(month) {
     const card=document.createElement("div"); card.className="monthly-medal";
     card.dataset.medalId=String(row.name||""); card.dataset.medalNumber=String(row.medal_number);
     const heading=document.createElement("strong"); heading.textContent=`${row.medal_number}枚目`;
-    const idLabel=document.createElement("label"); idLabel.textContent="管理番号（入力するとメダル名を検索）";
-    const medalId=document.createElement("input"); medalId.type="text"; medalId.placeholder="例：L-0123"; medalId.value=String(row.name||"");
+    const idLabel=document.createElement("label"); idLabel.textContent="管理番号（画像番号から自動表示）";
+    const medalId=document.createElement("input"); medalId.type="text"; medalId.placeholder="画像番号を入力すると表示されます"; medalId.value=String(row.name||""); medalId.readOnly=true;
     const medalName=document.createElement("div"); medalName.className="monthly-medal-name"; medalName.style.cssText="font-size:13px;font-weight:700;margin:3px 0 8px;min-height:18px;color:#444";
     const imageLabel=document.createElement("label"); imageLabel.textContent="画像番号";
     const number=document.createElement("input"); number.type="text"; number.inputMode="numeric"; number.placeholder="例：0123"; number.value=String(row.image_url||"");
@@ -3014,22 +3038,23 @@ function renderMonthlyDetail(month) {
     const acquiredLabel=document.createElement("label"); acquiredLabel.className="monthly-acquired";
     const acquired=document.createElement("input"); acquired.type="checkbox"; acquired.checked=!!row.acquired;
     acquiredLabel.append(acquired,document.createTextNode("取得済み"));
-    function updateName(){
-      const found=findMonthlyMasterById(medalId.value);
-      medalName.textContent=found ? `メダル名：${found.name||"（名称なし）"}` : (medalId.value.trim()?"該当する管理番号がありません":"管理番号を入力してください");
-      if(found) {
-        const canonicalId = String(found.id || found.code || medalId.value).trim();
-        card.dataset.medalId = canonicalId;
-        medalId.value = canonicalId;
-        const autoImageNo = canonicalId.split("-").pop().replace(/\D/g,"");
-        if (autoImageNo) {
-          number.value = autoImageNo;
-          number.dataset.userEdited = "";
-          showImage();
-        }
-      } else {
-        card.dataset.medalId = medalId.value.trim();
+    function updateNameFromImageNumber(){
+      const imageNo = number.value.trim().normalize("NFKC").replace(/\D/g,"");
+      if (!imageNo) {
+        medalId.value=""; card.dataset.medalId="";
+        medalName.textContent="画像番号を入力してください";
+        return;
       }
+      const found = findMonthlyMasterByImageNumber(imageNo);
+      if (!found) {
+        medalId.value=""; card.dataset.medalId="";
+        medalName.textContent="該当する画像番号がありません（data.jsonを確認してください）";
+        return;
+      }
+      const canonicalId = String(found.id || found.code || found.managementId || found.management_id || found["管理番号"] || "").trim();
+      medalId.value=canonicalId;
+      card.dataset.medalId=canonicalId;
+      medalName.textContent=`管理番号：${canonicalId} ／ メダル名：${found.name || "（名称なし）"}`;
     }
     function showImage(){
       const imageNo=number.value.trim().replace(/\D/g,"");
@@ -3040,10 +3065,12 @@ function renderMonthlyDetail(month) {
       img.onerror=()=>{img.onerror=null;img.onload=null;img.src="./noimage.png";};
       img.src=`./images/${imageNo}.webp`;
     }
-    medalId.addEventListener("input",updateName);
-    medalId.addEventListener("change",updateName);
-    number.addEventListener("input",()=>{number.dataset.userEdited="1";showImage();});
-    updateName(); showImage();
+    number.addEventListener("input",()=>{
+      number.dataset.userEdited="1";
+      updateNameFromImageNumber();
+      showImage();
+    });
+    updateNameFromImageNumber(); showImage();
     const clearButton=document.createElement("button");
     clearButton.type="button"; clearButton.textContent="この枠の取得情報を削除";
     clearButton.style.cssText="width:100%;margin-top:6px;min-height:34px;color:#b00020;";
@@ -3059,7 +3086,7 @@ function renderMonthlyDetail(month) {
 }
 function addMonthlyMedalCard(){
   // 3枠固定のため、追加ボタンは重複枠を作らない
-  document.getElementById("monthlyMessage").textContent="各月3枚分の入力枠を用意しています。管理番号を入力してください。";
+  document.getElementById("monthlyMessage").textContent="各月3枚分の入力枠を用意しています。画像番号を入力すると管理番号を検索します。";
 }
 
 async function saveMonthlyDetail() {
@@ -3075,7 +3102,11 @@ async function saveMonthlyDetail() {
       year:monthlyYearValue(),
       month:monthlySelectedMonth,
       medal_number:Number(card.dataset.medalNumber),
-      name:card.dataset.medalId || card.querySelectorAll('input[type="text"]')[0].value.trim(),
+      name:(
+        card.querySelectorAll('input[type="text"]')[0].value.trim() === "" &&
+        card.querySelectorAll('input[type="text"]')[1].value.trim() === "" &&
+        !card.querySelector('input[type="checkbox"]').checked
+      ) ? "__MONTHLY_CLEARED__" : (card.dataset.medalId || card.querySelectorAll('input[type="text"]')[0].value.trim()),
       image_url:card.querySelectorAll('input[type="text"]')[1].value.trim(),
       acquired:card.querySelector('input[type="checkbox"]').checked,
       updated_at:new Date().toISOString()
@@ -3086,6 +3117,7 @@ async function saveMonthlyDetail() {
     }
     message.textContent="保存しました。PC・iPadで共有されます。";
     await loadMonthlyMedals();
+    if (monthlySelectedMonth !== null) renderMonthlyDetail(monthlySelectedMonth);
   } catch(error) {
     console.error("マンスリーメダル保存エラー",error);
     message.textContent="保存できませんでした：" + (error.message||error);
