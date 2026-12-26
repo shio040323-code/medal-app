@@ -691,9 +691,9 @@ style="
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.6</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.4</span>
 <button onclick="clearFilters()">□</button>
-<div id="cloudPanel" style="position:relative;display:block;z-index:10;background:#fff;border:1px solid #bbb;border-radius:10px;padding:8px;margin:8px 0 4px;box-shadow:0 1px 5px rgba(0,0,0,.10);font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
+<div id="cloudPanel" style="position:relative;display:block;z-index:10;background:transparent;border:0;border-radius:0;padding:4px 0;margin:8px 0 4px;box-shadow:none;font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
   <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
   <div id="cloudLoginArea">
     <input id="cloudEmail" type="email" placeholder="メールアドレス" style="width:145px;max-width:145px;padding:6px;margin:2px;">
@@ -2946,8 +2946,14 @@ function renderMonthlyYear() {
 }
 function renderMonthlyDetail(month) {
   monthlySelectedMonth=month;
+  const yearGrid=document.getElementById("monthlyYearGrid");
   const section=document.getElementById("monthlyDetail");
+  // 詳細欄を年度・月別一覧の直後に配置し、画面下部への移動は行わない
+  if (section.previousElementSibling !== yearGrid) {
+    yearGrid.insertAdjacentElement("afterend", section);
+  }
   section.style.display="block";
+  section.hidden=false;
   document.getElementById("monthlyDetailTitle").textContent=`${monthlyYearValue()}年 ${month === 0 ? "月不明" : month+"月"}`;
   const grid=document.getElementById("monthlyDetailGrid");
   grid.innerHTML="";
@@ -3023,7 +3029,9 @@ document.getElementById("monthlyMedalModal").addEventListener("click",event=>{
 });
 document.getElementById("monthlyYear").addEventListener("change",()=>{
   monthlySelectedMonth=null;
-  document.getElementById("monthlyDetail").style.display="none";
+  const detail=document.getElementById("monthlyDetail");
+  detail.style.display="none";
+  detail.hidden=true;
   loadMonthlyMedals();
 });
 document.getElementById("monthlySave").addEventListener("click",saveMonthlyDetail);
