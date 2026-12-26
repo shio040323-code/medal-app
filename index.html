@@ -721,7 +721,7 @@ style="
     </div>
     <div class="monthly-summary">
       <div class="monthly-stat"><strong id="monthlyAcquired">0</strong><span>取得済み</span></div>
-      <div class="monthly-stat"><strong id="monthlyMissing">36</strong><span>未取得</span></div>
+      <div class="monthly-stat"><strong id="monthlyMissing">0</strong><span>未取得</span></div>
       <div class="monthly-stat"><strong id="monthlyRate">0%</strong><span>取得率</span></div>
     </div>
     <div id="monthlyYearGrid" class="monthly-year-grid"></div>
@@ -736,7 +736,7 @@ style="
       </div>
       <div id="monthlyMessage" class="monthly-status" aria-live="polite"></div>
     </section>
-    <p style="font-size:12px;color:#666;margin-bottom:0;">各月3種類を個別に登録します。取得状況・メダル名・画像URLはSupabaseに保存され、同じアカウントでログインしたPC・iPadで共有されます。</p>
+    <p style="font-size:12px;color:#666;margin-bottom:0;">data.jsonから「ﾏﾝｽﾘｰ」のみ自動抽出します。画像番号を入力して画像が表示されると取得済みになります。取得状況と画像番号はSupabaseに保存されます。</p>
   </div>
 </div>
 
@@ -2807,7 +2807,8 @@ async function cacheImages(data) {
 
 // =========================
 // マンスリーメダル取得状況
-// monthly_medals テーブルに専用保存
+// data.json から type === "ﾏﾝｽﾘｰ" のデータだけを抽出
+// 取得状況は monthly_medals テーブルに保存
 // =========================
 let monthlyMedalRows = [];
 let monthlySelectedMonth = null;
@@ -2816,15 +2817,37 @@ let monthlyLoading = false;
 function monthlyYearValue() {
   return Number(document.getElementById("monthlyYear")?.value) || new Date().getFullYear();
 }
-function monthlyKey(month, number) {
-  return `${monthlyYearValue()}-${month}-${number}`;
+function monthlySourceRecords(year) {
+  return (masterData || []).filter(item => {
+    if (String(item.type || "").trim() !== "ﾏﾝｽﾘｰ") return false;
+    const detail = String(item.detail || "");
+    const date = String(item.date || "");
+    const detailYear = detail.match(/(20\d{2})/);
+    const dateYear = date.match(/(20\d{2})/);
+    return Number((detailYear || dateYear || [])[1]) === Number(year);
+  }).map(item => {
+    const detail = String(item.detail || "");
+    const date = String(item.date || "");
+    const ym = detail.match(/(20\d{2})\s*[\/／年.-]\s*(\d{1,2})/);
+    const dateYm = date.match(/(20\d{2})[\/／.-](\d{1,2})/);
+    // detail に月がないデータは「月不明」として分けて表示
+    const month = ym ? Number(ym[2]) : (dateYm && /[\/／.-]/.test(date) ? Number(dateYm[2]) : 0);
+    return {...item, _monthlyMonth: month};
+  }).sort((a,b) => {
+    const monthDiff = a._monthlyMonth - b._monthlyMonth;
+    return monthDiff || String(a.id || "").localeCompare(String(b.id || ""), "ja", {numeric:true});
+  });
 }
 function monthlyRowsForMonth(month) {
-  return [1,2,3].map(number => monthlyMedalRows.find(row =>
-    Number(row.month) === month && Number(row.medal_number) === number
-  ) || {
-    year: monthlyYearValue(), month, medal_number:number,
-    name:"", image_url:"", acquired:false
+  const records = monthlySourceRecords(monthlyYearValue()).filter(item => item._monthlyMonth === month);
+  return records.map((item, index) => {
+    const saved = monthlyMedalRows.find(row => String(row.name || "") === String(item.id));
+    const defaultNumber = String(item.id || "").split("-").pop().replace(/\D/g,"");
+    return {
+      year: monthlyYearValue(), month, medal_number:index+1,
+      name:String(item.id || ""), image_url:saved?.image_url || defaultNumber,
+      acquired:!!saved?.acquired, source:item
+    };
   });
 }
 function openMonthlyMedals() {
@@ -2842,21 +2865,23 @@ function closeMonthlyMedals() {
 function initializeMonthlyYearOptions() {
   const select = document.getElementById("monthlyYear");
   if (select.options.length) return;
-  const now = new Date().getFullYear();
-  for (let year = now + 1; year >= 2020; year--) {
+  const years = [...new Set((masterData || []).filter(x => String(x.type || "").trim() === "ﾏﾝｽﾘｰ")
+    .map(x => Number((String(x.detail || "").match(/20\d{2}/) || String(x.date || "").match(/20\d{2}/) || [])[0]))
+    .filter(Boolean))].sort((a,b)=>b-a);
+  years.forEach(year => {
     const option = document.createElement("option");
     option.value = String(year);
     option.textContent = `${year}年`;
     select.appendChild(option);
-  }
-  select.value = String(now);
+  });
+  select.value = String(years[0] || new Date().getFullYear());
 }
 async function loadMonthlyMedals() {
   const state = document.getElementById("monthlyCloudState");
   const grid = document.getElementById("monthlyYearGrid");
   if (!(await ensureCloudUser())) {
     monthlyMedalRows = [];
-    state.textContent = "Supabaseにログインしてください";
+    state.textContent = "Supabaseにログインしてください（取得状況は保存されません）";
     renderMonthlyYear();
     return;
   }
@@ -2875,7 +2900,7 @@ async function loadMonthlyMedals() {
     state.textContent = "☁ Supabase同期済み";
     state.style.color = "green";
     renderMonthlyYear();
-    if (monthlySelectedMonth) renderMonthlyDetail(monthlySelectedMonth);
+    if (monthlySelectedMonth !== null) renderMonthlyDetail(monthlySelectedMonth);
   } catch (error) {
     console.error("マンスリーメダル読み込みエラー",error);
     state.textContent = "読み込み失敗：" + (error.message || error);
@@ -2885,68 +2910,78 @@ async function loadMonthlyMedals() {
 }
 function renderMonthlyYear() {
   const grid = document.getElementById("monthlyYearGrid");
-  const all = [];
-  for (let month=1; month<=12; month++) all.push(...monthlyRowsForMonth(month));
+  const months = [0,1,2,3,4,5,6,7,8,9,10,11,12].filter(month => monthlyRowsForMonth(month).length);
+  const all = months.flatMap(month => monthlyRowsForMonth(month));
   const acquired = all.filter(row => row.acquired).length;
   document.getElementById("monthlyAcquired").textContent = acquired;
-  document.getElementById("monthlyMissing").textContent = 36-acquired;
-  document.getElementById("monthlyRate").textContent = `${Math.round(acquired/36*100)}%`;
+  document.getElementById("monthlyMissing").textContent = Math.max(0,all.length-acquired);
+  document.getElementById("monthlyRate").textContent = `${all.length ? Math.round(acquired/all.length*100) : 0}%`;
   grid.innerHTML = "";
-  for (let month=1; month<=12; month++) {
+  months.forEach(month => {
     const rows = monthlyRowsForMonth(month);
     const done = rows.filter(row=>row.acquired).length;
-    const registered = rows.filter(row=>String(row.name||"").trim() || String(row.image_url||"").trim()).length;
     const card = document.createElement("div");
     card.className = "monthly-month-card";
     const title = document.createElement("div");
     title.className = "monthly-month-title";
-    title.textContent = `${month}月`;
+    title.textContent = month === 0 ? "月不明" : `${month}月`;
     const dots = document.createElement("div");
     dots.className = "monthly-dots";
     rows.forEach(row=>{
       const dot=document.createElement("span");
-      dot.className="monthly-dot"+(row.acquired?" done":((row.name||row.image_url)?" registered":""));
+      dot.className="monthly-dot"+(row.acquired?" done":"");
       dots.appendChild(dot);
     });
     const count=document.createElement("div");
     count.className="monthly-month-count";
-    count.textContent=`取得 ${done}/3 ・ 登録 ${registered}/3`;
+    count.textContent=`取得 ${done}/${rows.length}枚`;
     const button=document.createElement("button");
     button.type="button";
     button.textContent="詳細・編集";
     button.addEventListener("click",()=>renderMonthlyDetail(month));
     card.append(title,dots,count,button);
     grid.appendChild(card);
-  }
+  });
 }
 function renderMonthlyDetail(month) {
   monthlySelectedMonth=month;
   const section=document.getElementById("monthlyDetail");
   section.style.display="block";
-  document.getElementById("monthlyDetailTitle").textContent=`${monthlyYearValue()}年 ${month}月`;
+  document.getElementById("monthlyDetailTitle").textContent=`${monthlyYearValue()}年 ${month === 0 ? "月不明" : month+"月"}`;
   const grid=document.getElementById("monthlyDetailGrid");
   grid.innerHTML="";
   const rows=monthlyRowsForMonth(month);
-  document.getElementById("monthlyDetailCount").textContent=`取得 ${rows.filter(r=>r.acquired).length}/3`;
+  document.getElementById("monthlyDetailCount").textContent=`取得 ${rows.filter(r=>r.acquired).length}/${rows.length}枚`;
   rows.forEach(row=>{
     const card=document.createElement("div");
     card.className="monthly-medal";
     const heading=document.createElement("strong");
-    heading.textContent=`メダル ${row.medal_number}`;
+    heading.textContent=String(row.source.id || "番号不明");
     const img=document.createElement("img");
-    img.alt=`${month}月 メダル${row.medal_number}`;
-    img.src=row.image_url || "./noimage.png";
-    img.onerror=()=>{img.onerror=null;img.src="./noimage.png";};
-    const nameLabel=document.createElement("label"); nameLabel.textContent="メダル名";
-    const name=document.createElement("input"); name.type="text"; name.maxLength=120; name.placeholder="メダル名"; name.value=row.name||"";
-    const urlLabel=document.createElement("label"); urlLabel.textContent="画像URL";
-    const url=document.createElement("input"); url.type="url"; url.placeholder="https://..."; url.value=row.image_url||"";
-    url.addEventListener("input",()=>{img.src=url.value.trim()||"./noimage.png";});
+    img.alt=`${row.source.id || "マンスリーメダル"} の画像`;
+    img.style.width="100%";
+    img.style.display="block";
+    img.style.objectFit="contain";
+    img.src="./noimage.png";
+    const numberLabel=document.createElement("label"); numberLabel.textContent="画像番号";
+    const number=document.createElement("input");
+    number.type="text"; number.inputMode="numeric"; number.placeholder="例：0123";
+    number.value=String(row.image_url || "");
     const acquiredLabel=document.createElement("label"); acquiredLabel.className="monthly-acquired";
     const acquired=document.createElement("input"); acquired.type="checkbox"; acquired.checked=!!row.acquired;
     acquiredLabel.append(acquired,document.createTextNode("取得済み"));
-    card.append(heading,img,nameLabel,name,urlLabel,url,acquiredLabel);
-    card.dataset.medalNumber=row.medal_number;
+    function showImage(){
+      const imageNo=number.value.trim().replace(/[^0-9]/g,"");
+      if(!imageNo){img.src="./noimage.png";return;}
+      img.onload=()=>{ acquired.checked=true; };
+      img.onerror=()=>{img.onerror=null;img.onload=null;img.src="./noimage.png";};
+      img.src=`./images/${imageNo}.webp`;
+    }
+    number.addEventListener("input",showImage);
+    showImage();
+    card.append(heading,img,numberLabel,number,acquiredLabel);
+    card.dataset.medalId=String(row.source.id || "");
+    card.dataset.medalNumber=String(row.medal_number);
     grid.appendChild(card);
   });
   document.getElementById("monthlyMessage").textContent="";
@@ -2954,7 +2989,7 @@ function renderMonthlyDetail(month) {
 }
 async function saveMonthlyDetail() {
   if (!(await ensureCloudUser())) { alert("先にSupabaseへログインしてください。"); return; }
-  if (!monthlySelectedMonth) return;
+  if (monthlySelectedMonth === null) return;
   const button=document.getElementById("monthlySave");
   const message=document.getElementById("monthlyMessage");
   button.disabled=true; message.textContent="保存中…";
@@ -2965,13 +3000,15 @@ async function saveMonthlyDetail() {
       year:monthlyYearValue(),
       month:monthlySelectedMonth,
       medal_number:Number(card.dataset.medalNumber),
-      name:card.querySelector('input[type="text"]').value.trim(),
-      image_url:card.querySelector('input[type="url"]').value.trim(),
+      name:card.dataset.medalId,
+      image_url:card.querySelector('input[type="text"]').value.trim(),
       acquired:card.querySelector('input[type="checkbox"]').checked,
       updated_at:new Date().toISOString()
     }));
-    const {error}=await supabaseClient.from("monthly_medals").upsert(payload,{onConflict:"user_id,year,month,medal_number"});
-    if(error) throw error;
+    if(payload.length){
+      const {error}=await supabaseClient.from("monthly_medals").upsert(payload,{onConflict:"user_id,year,month,medal_number"});
+      if(error) throw error;
+    }
     message.textContent="保存しました。PC・iPadで共有されます。";
     await loadMonthlyMedals();
   } catch(error) {
