@@ -648,6 +648,8 @@ img.noimage{
 .monthly-detail{border:1px solid #ddd;border-radius:10px;padding:12px;margin-top:14px}
 .monthly-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .monthly-medal{border:1px solid #ddd;border-radius:9px;padding:8px;min-width:0}
+.monthly-medal .monthly-management-id{font-size:25px;font-weight:800;line-height:1.25;min-height:34px;padding:3px 0 6px;color:#111;word-break:break-all}
+.monthly-medal .monthly-image-number{width:100%;max-width:none;box-sizing:border-box;padding:8px;margin:4px 0}
 .monthly-medal img{height:125px;object-fit:contain;background:#f5f5f5}
 .monthly-medal input[type=text],.monthly-medal input[type=url]{width:100%;max-width:none;box-sizing:border-box;padding:8px;margin:4px 0}
 .monthly-medal label{font-size:12px;font-weight:700;display:block;margin-top:5px}
@@ -3029,10 +3031,10 @@ function renderMonthlyDetail(month) {
     const card=document.createElement("div"); card.className="monthly-medal";
     card.dataset.medalId=String(row.name||""); card.dataset.medalNumber=String(row.medal_number);
     const heading=document.createElement("strong"); heading.textContent=`${row.medal_number}枚目`;
-    const idLabel=document.createElement("label"); idLabel.textContent="管理番号（画像番号から自動表示）";
-    const medalId=document.createElement("input"); medalId.type="text"; medalId.placeholder="画像番号を入力すると表示されます"; medalId.value=String(row.name||""); medalId.readOnly=true;
+    const idLabel=document.createElement("label"); idLabel.textContent="管理番号";
+    const medalId=document.createElement("div"); medalId.className="monthly-management-id"; medalId.textContent=String(row.name||""); medalId.dataset.medalId=String(row.name||"");
     const imageLabel=document.createElement("label"); imageLabel.textContent="画像番号";
-    const number=document.createElement("input"); number.type="text"; number.inputMode="numeric"; number.placeholder="例：0123"; number.value=String(row.image_url||"");
+    const number=document.createElement("input"); number.className="monthly-image-number"; number.type="text"; number.inputMode="numeric"; number.placeholder="例：0123"; number.value=String(row.image_url||"");
     const img=document.createElement("img"); img.alt="メダル画像"; img.style.width="100%"; img.style.display="block"; img.style.objectFit="contain"; img.style.background="#fff"; img.classList.add("noimage"); img.src="./noimage.png";
     const acquiredLabel=document.createElement("label"); acquiredLabel.className="monthly-acquired";
     const acquired=document.createElement("input"); acquired.type="checkbox"; acquired.checked=!!row.acquired;
@@ -3040,16 +3042,17 @@ function renderMonthlyDetail(month) {
     function updateNameFromImageNumber(){
       const imageNo = number.value.trim().normalize("NFKC").replace(/\D/g,"");
       if (!imageNo) {
-        medalId.value=""; card.dataset.medalId="";
+        medalId.textContent=""; medalId.dataset.medalId=""; card.dataset.medalId="";
         return;
       }
       const found = findMonthlyMasterByImageNumber(imageNo);
       if (!found) {
-        medalId.value=""; card.dataset.medalId="";
+        medalId.textContent=""; medalId.dataset.medalId=""; card.dataset.medalId="";
         return;
       }
       const canonicalId = String(found.id || found.code || found.managementId || found.management_id || found["管理番号"] || "").trim();
-      medalId.value=canonicalId;
+      medalId.textContent=canonicalId;
+      medalId.dataset.medalId=canonicalId;
       card.dataset.medalId=canonicalId;
     }
     function showImage(){
@@ -3073,7 +3076,7 @@ function renderMonthlyDetail(month) {
     clearButton.style.cssText="width:100%;margin-top:6px;min-height:34px;color:#b00020;";
     clearButton.addEventListener("click",()=>{
       if(!confirm(`${row.medal_number}枚目の登録情報を削除しますか？`)) return;
-      medalId.value=""; number.value=""; number.dataset.userEdited="";
+      medalId.textContent=""; medalId.dataset.medalId=""; number.value=""; number.dataset.userEdited="";
       card.dataset.medalId=""; acquired.checked=false; img.onload=null; img.onerror=null; img.classList.add("noimage"); img.style.background="#fff"; img.src="./noimage.png";
     });
     card.append(heading,idLabel,medalId,imageLabel,number,img,acquiredLabel,clearButton); grid.appendChild(card);
@@ -3099,11 +3102,11 @@ async function saveMonthlyDetail() {
       month:monthlySelectedMonth,
       medal_number:Number(card.dataset.medalNumber),
       name:(
-        card.querySelectorAll('input[type="text"]')[0].value.trim() === "" &&
-        card.querySelectorAll('input[type="text"]')[1].value.trim() === "" &&
+        String(card.dataset.medalId || "").trim() === "" &&
+        card.querySelector(".monthly-image-number").value.trim() === "" &&
         !card.querySelector('input[type="checkbox"]').checked
-      ) ? "__MONTHLY_CLEARED__" : (card.dataset.medalId || card.querySelectorAll('input[type="text"]')[0].value.trim()),
-      image_url:card.querySelectorAll('input[type="text"]')[1].value.trim(),
+      ) ? "__MONTHLY_CLEARED__" : String(card.dataset.medalId || "").trim(),
+      image_url:card.querySelector(".monthly-image-number").value.trim(),
       acquired:card.querySelector('input[type="checkbox"]').checked,
       updated_at:new Date().toISOString()
     }));
