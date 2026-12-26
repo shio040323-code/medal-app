@@ -691,7 +691,7 @@ style="
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.4</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.7</span>
 <button onclick="clearFilters()">□</button>
 <div id="cloudPanel" style="position:relative;display:block;z-index:10;background:transparent;border:0;border-radius:0;padding:4px 0;margin:8px 0 4px;box-shadow:none;font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
   <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
@@ -2911,7 +2911,7 @@ async function loadMonthlyMedals() {
 }
 function renderMonthlyYear() {
   const grid = document.getElementById("monthlyYearGrid");
-  const months = [0,1,2,3,4,5,6,7,8,9,10,11,12].filter(month => monthlyRowsForMonth(month).length);
+  const months = [1,2,3,4,5,6,7,8,9,10,11,12];
   const all = months.flatMap(month => monthlyRowsForMonth(month));
   const acquired = all.filter(row => row.acquired).length;
   document.getElementById("monthlyAcquired").textContent = acquired;
