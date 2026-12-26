@@ -2853,20 +2853,24 @@ function monthlyRowsForMonth(month) {
   return [1,2,3].map(number => {
     const saved = monthlyMedalRows.find(row => Number(row.month)===Number(month) && Number(row.medal_number)===number);
     const source = records[number-1] || null;
-    const managementId = String(saved?.name || source?.id || "");
+    // Supabaseに行が存在する場合は空欄も「削除済み」として尊重する。
+    // saved がない場合だけ data.json の初期値を使う。
+    const managementId = saved ? String(saved.name || "") : String(source?.id || "");
     const defaultNumber = managementId ? managementId.split("-").pop().replace(/\D/g,"") : "";
-    return {year:monthlyYearValue(),month,medal_number:number,name:managementId,image_url:String(saved?.image_url || defaultNumber),acquired:!!saved?.acquired,source};
+    return {year:monthlyYearValue(),month,medal_number:number,name:managementId,image_url:saved ? String(saved.image_url || "") : defaultNumber,acquired:saved ? !!saved.acquired : false,source};
   });
 }
 function normalizeMonthlyId(value) {
-  return String(value || "").normalize("NFKC").toLowerCase().replace(/[\\s‐‑‒–—-]/g, "");
+  return String(value || "").normalize("NFKC").toLowerCase().replace(/[\s‐‑‒–—-]/g, "");
 }
 function findMonthlyMasterById(id) {
   const key = normalizeMonthlyId(id);
   if (!key) return null;
-  const data = Array.isArray(masterData) ? masterData : [];
-  // 管理番号は id を優先し、旧データ形式の code も検索対象にする。
-  return data.find(item =>
+  const source = Array.isArray(masterData) ? masterData : [];
+  const merged = Array.isArray(data) ? data : [];
+  const candidates = [...source, ...merged];
+  // id / code のどちらに管理番号が入っていても検索。ハイフン・空白・全角半角は無視。
+  return candidates.find(item =>
     normalizeMonthlyId(item.id) === key ||
     normalizeMonthlyId(item.code) === key
   ) || null;
@@ -3013,13 +3017,26 @@ function renderMonthlyDetail(month) {
     function updateName(){
       const found=findMonthlyMasterById(medalId.value);
       medalName.textContent=found ? `メダル名：${found.name||"（名称なし）"}` : (medalId.value.trim()?"該当する管理番号がありません":"管理番号を入力してください");
-      if(found && !number.value.trim()) number.value=String(found.id||"").split("-").pop().replace(/\D/g,"");
-      card.dataset.medalId=medalId.value.trim();
+      if(found) {
+        const canonicalId = String(found.id || found.code || medalId.value).trim();
+        card.dataset.medalId = canonicalId;
+        medalId.value = canonicalId;
+        const autoImageNo = canonicalId.split("-").pop().replace(/\D/g,"");
+        if (autoImageNo) {
+          number.value = autoImageNo;
+          number.dataset.userEdited = "";
+          showImage();
+        }
+      } else {
+        card.dataset.medalId = medalId.value.trim();
+      }
     }
     function showImage(){
       const imageNo=number.value.trim().replace(/\D/g,"");
       if(!imageNo){img.src="./noimage.png";return;}
-      img.onload=()=>{acquired.checked=true;};
+      img.onload=()=>{
+        if (img.naturalWidth > 0 && !img.src.endsWith("/noimage.png")) acquired.checked=true;
+      };
       img.onerror=()=>{img.onerror=null;img.onload=null;img.src="./noimage.png";};
       img.src=`./images/${imageNo}.webp`;
     }
@@ -3033,7 +3050,7 @@ function renderMonthlyDetail(month) {
     clearButton.addEventListener("click",()=>{
       if(!confirm(`${row.medal_number}枚目の登録情報を削除しますか？`)) return;
       medalId.value=""; number.value=""; number.dataset.userEdited="";
-      card.dataset.medalId=""; acquired.checked=false; img.src="./noimage.png";
+      card.dataset.medalId=""; acquired.checked=false; img.onload=null; img.onerror=null; img.src="./noimage.png";
       medalName.textContent="管理番号を入力してください";
     });
     card.append(heading,idLabel,medalId,medalName,imageLabel,number,img,acquiredLabel,clearButton); grid.appendChild(card);
