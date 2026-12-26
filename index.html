@@ -691,7 +691,7 @@ style="
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.9</span>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.10</span>
 <button onclick="clearFilters()">□</button>
 <div id="cloudPanel" style="position:relative;display:block;z-index:10;background:transparent;border:0;border-radius:0;padding:4px 0;margin:8px 0 4px;box-shadow:none;font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
   <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
@@ -2852,10 +2852,18 @@ function monthlyRowsForMonth(month) {
     return {year:monthlyYearValue(),month,medal_number:number,name:managementId,image_url:String(saved?.image_url || defaultNumber),acquired:!!saved?.acquired,source};
   });
 }
+function normalizeMonthlyId(value) {
+  return String(value || "").normalize("NFKC").toLowerCase().replace(/[\\s‐‑‒–—-]/g, "");
+}
 function findMonthlyMasterById(id) {
-  const key=String(id||"").trim().toLowerCase();
-  if(!key)return null;
-  return (masterData||[]).find(item=>String(item.id||"").trim().toLowerCase()===key) || null;
+  const key = normalizeMonthlyId(id);
+  if (!key) return null;
+  const data = Array.isArray(masterData) ? masterData : [];
+  // 管理番号は id を優先し、旧データ形式の code も検索対象にする。
+  return data.find(item =>
+    normalizeMonthlyId(item.id) === key ||
+    normalizeMonthlyId(item.code) === key
+  ) || null;
 }
 
 function openMonthlyMedals() {
@@ -2891,7 +2899,7 @@ async function addMonthlyYear(){
   if(raw===null)return;
   const year=Number(raw.trim());
   if(!Number.isInteger(year)||year<2000||year>2100){alert("2000～2100の西暦を入力してください。");return;}
-  const payload={user_id:cloudUser.id,year,month:0,medal_number:0,name:"__YEAR__",image_url:"",acquired:false,updated_at:new Date().toISOString()};
+  const payload={user_id:cloudUser.id,year,month:0,medal_number:1,name:"__YEAR__",image_url:"",acquired:false,updated_at:new Date().toISOString()};
   const {error}=await supabaseClient.from("monthly_medals").upsert(payload,{onConflict:"user_id,year,month,medal_number"});
   if(error){alert("年度を保存できませんでした："+error.message);return;}
   await initializeMonthlyYearOptions();
@@ -3007,7 +3015,9 @@ function renderMonthlyDetail(month) {
       img.onerror=()=>{img.onerror=null;img.onload=null;img.src="./noimage.png";};
       img.src=`./images/${imageNo}.webp`;
     }
-    medalId.addEventListener("input",updateName); number.addEventListener("input",showImage);
+    medalId.addEventListener("input",updateName);
+    medalId.addEventListener("change",updateName);
+    number.addEventListener("input",()=>{number.dataset.userEdited="1";showImage();});
     updateName(); showImage();
     card.append(heading,idLabel,medalId,medalName,imageLabel,number,img,acquiredLabel); grid.appendChild(card);
   });
@@ -3031,7 +3041,7 @@ async function saveMonthlyDetail() {
       year:monthlyYearValue(),
       month:monthlySelectedMonth,
       medal_number:Number(card.dataset.medalNumber),
-      name:card.querySelectorAll('input[type="text"]')[0].value.trim(),
+      name:card.dataset.medalId || card.querySelectorAll('input[type="text"]')[0].value.trim(),
       image_url:card.querySelectorAll('input[type="text"]')[1].value.trim(),
       acquired:card.querySelector('input[type="checkbox"]').checked,
       updated_at:new Date().toISOString()
