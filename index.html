@@ -623,57 +623,42 @@ img.noimage{
 }
 
 
+
+/* =========================
+   マンスリーメダル取得状況
+   ========================= */
+#monthlyMedalModal{display:none;position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.55);padding:8px;box-sizing:border-box;overflow:auto}
+#monthlyMedalModal.show{display:block}
+.monthly-panel{max-width:900px;margin:8px auto;background:#fff;border-radius:14px;padding:14px;box-sizing:border-box}
+.monthly-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.monthly-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.monthly-stat{background:#f3f5f8;border-radius:10px;padding:10px;text-align:center}
+.monthly-stat strong{display:block;font-size:23px}
+.monthly-year-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.monthly-year-row select{font-size:16px;padding:8px}
+.monthly-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.monthly-month-card{border:1px solid #ddd;border-radius:10px;padding:9px;min-width:0;background:#fff}
+.monthly-month-card button{width:100%;min-height:38px}
+.monthly-month-title{font-weight:700;margin-bottom:5px}
+.monthly-dots{display:flex;gap:5px;margin:7px 0}
+.monthly-dot{height:12px;flex:1;border-radius:99px;background:#ddd}
+.monthly-dot.done{background:#279653}
+.monthly-dot.registered{background:#e4a22c}
+.monthly-month-count{font-size:12px;color:#666}
+.monthly-detail{border:1px solid #ddd;border-radius:10px;padding:12px;margin-top:14px}
+.monthly-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.monthly-medal{border:1px solid #ddd;border-radius:9px;padding:8px;min-width:0}
+.monthly-medal img{height:125px;object-fit:contain;background:#f5f5f5}
+.monthly-medal input[type=text],.monthly-medal input[type=url]{width:100%;max-width:none;box-sizing:border-box;padding:8px;margin:4px 0}
+.monthly-medal label{font-size:12px;font-weight:700;display:block;margin-top:5px}
+.monthly-medal .monthly-acquired{display:flex;align-items:center;gap:6px;font-size:14px;margin:7px 0}
+.monthly-medal .monthly-acquired input{width:22px;height:22px}
+.monthly-status{font-size:12px;min-height:18px;color:#666;margin-top:8px}
+.monthly-save-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.monthly-save-row button{flex:1;min-height:42px}
+@media(max-width:560px){.monthly-year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.monthly-detail-grid{grid-template-columns:1fr}.monthly-medal img{height:160px}}
+
 #appVersion{display:inline-block;font-size:11px;color:#666;background:#f2f2f2;border:1px solid #ccc;border-radius:10px;padding:2px 7px;margin-left:4px;white-space:nowrap;}
-
-/* Supabaseログインを操作ボタン類の下に横長バーで配置 */
-.cloud-panel{
-  position:static;
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:6px 10px;
-  width:100%;
-  max-width:none;
-  box-sizing:border-box;
-  margin-top:7px;
-  padding:7px 9px;
-  border:1px solid #bbb;
-  border-radius:8px;
-  background:#f7f8fa;
-  box-shadow:none;
-  font-size:13px;
-}
-.cloud-status{
-  font-weight:bold;
-  flex:0 0 auto;
-  margin:0;
-}
-.cloud-login-area{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:5px;
-}
-.cloud-panel input{
-  width:170px;
-  max-width:38vw;
-  box-sizing:border-box;
-  padding:7px 8px;
-  margin:0;
-  font-size:14px;
-}
-.cloud-panel button{
-  margin:0;
-  min-height:34px;
-  padding:5px 10px;
-}
-@media(max-width:520px){
-  .cloud-panel{align-items:flex-start;gap:6px;}
-  .cloud-status{flex-basis:100%;}
-  .cloud-login-area{width:100%;}
-  .cloud-panel input{flex:1 1 130px;min-width:0;max-width:none;}
-}
-
 </style>
 </head>
 
@@ -705,7 +690,8 @@ style="
 <button id="missingBtn">欠番</button>
 <button id="simulatorBtn">配置シミュレーター</button>
 <button id="checklistBtn">チェックリスト</button>
-<span id="appVersion" aria-label="アプリ更新番号">v1.1.5</span>
+<button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
+<span id="appVersion" aria-label="アプリ更新番号">v1.1.4</span>
 <button onclick="clearFilters()">□</button>
 <div class="legend">
   L:ﾗﾝﾄﾞ　S:ｼｰ　B:ﾎﾞﾝﾎﾞﾔｰｼﾞｭ　D:ﾘｿﾞｰﾄﾗｲﾝ　H:ﾎﾃﾙ　A:特別付録　LS:共通
@@ -718,15 +704,40 @@ style="
 <select id="nameSelect">
   <option value="">すべて</option>
 </select>
-<div id="cloudPanel" class="cloud-panel">
-  <div id="cloudStatus" class="cloud-status">☁ 未ログイン（2bookは端末内の一時保存）</div>
-  <div id="cloudLoginArea" class="cloud-login-area">
-    <input id="cloudEmail" type="email" placeholder="メールアドレス">
-    <input id="cloudPassword" type="password" placeholder="パスワード">
-    <button id="cloudLogin" type="button">Supabaseログイン</button>
-  </div>
-  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
 </div>
+
+
+<!-- マンスリーメダル取得状況（専用Supabaseテーブル） -->
+<div id="monthlyMedalModal" aria-hidden="true">
+  <div class="monthly-panel">
+    <div class="monthly-head">
+      <strong style="font-size:18px;">マンスリーメダル取得状況</strong>
+      <button type="button" id="monthlyClose">閉じる</button>
+    </div>
+    <div class="monthly-year-row">
+      <label for="monthlyYear">年度</label>
+      <select id="monthlyYear"></select>
+      <span id="monthlyCloudState" class="monthly-status">Supabase未接続</span>
+    </div>
+    <div class="monthly-summary">
+      <div class="monthly-stat"><strong id="monthlyAcquired">0</strong><span>取得済み</span></div>
+      <div class="monthly-stat"><strong id="monthlyMissing">36</strong><span>未取得</span></div>
+      <div class="monthly-stat"><strong id="monthlyRate">0%</strong><span>取得率</span></div>
+    </div>
+    <div id="monthlyYearGrid" class="monthly-year-grid"></div>
+    <section id="monthlyDetail" class="monthly-detail" style="display:none;">
+      <div class="monthly-head">
+        <strong id="monthlyDetailTitle">月別詳細</strong>
+        <span id="monthlyDetailCount"></span>
+      </div>
+      <div id="monthlyDetailGrid" class="monthly-detail-grid"></div>
+      <div class="monthly-save-row">
+        <button type="button" id="monthlySave">この月の内容を保存</button>
+      </div>
+      <div id="monthlyMessage" class="monthly-status" aria-live="polite"></div>
+    </section>
+    <p style="font-size:12px;color:#666;margin-bottom:0;">各月3種類を個別に登録します。取得状況・メダル名・画像URLはSupabaseに保存され、同じアカウントでログインしたPC・iPadで共有されます。</p>
+  </div>
 </div>
 
 <!-- iPad用 メダル管理チェックリスト -->
@@ -815,7 +826,15 @@ style="
 </div>
 
 <div class="grid" id="grid"></div>
-
+<div id="cloudPanel" style="position:fixed;right:10px;top:10px;z-index:1500;background:#fff;border:1px solid #bbb;border-radius:10px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:13px;max-width:320px;">
+  <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
+  <div id="cloudLoginArea">
+    <input id="cloudEmail" type="email" placeholder="メールアドレス" style="width:145px;max-width:145px;padding:6px;margin:2px;">
+    <input id="cloudPassword" type="password" placeholder="パスワード" style="width:145px;max-width:145px;padding:6px;margin:2px;">
+    <button id="cloudLogin" type="button">Supabaseログイン</button>
+  </div>
+  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const locationGroups = {
@@ -2783,6 +2802,194 @@ async function cacheImages(data) {
   console.log("全画像キャッシュ完了");
 
 }
+
+
+
+// =========================
+// マンスリーメダル取得状況
+// monthly_medals テーブルに専用保存
+// =========================
+let monthlyMedalRows = [];
+let monthlySelectedMonth = null;
+let monthlyLoading = false;
+
+function monthlyYearValue() {
+  return Number(document.getElementById("monthlyYear")?.value) || new Date().getFullYear();
+}
+function monthlyKey(month, number) {
+  return `${monthlyYearValue()}-${month}-${number}`;
+}
+function monthlyRowsForMonth(month) {
+  return [1,2,3].map(number => monthlyMedalRows.find(row =>
+    Number(row.month) === month && Number(row.medal_number) === number
+  ) || {
+    year: monthlyYearValue(), month, medal_number:number,
+    name:"", image_url:"", acquired:false
+  });
+}
+function openMonthlyMedals() {
+  const modal = document.getElementById("monthlyMedalModal");
+  modal.classList.add("show");
+  modal.setAttribute("aria-hidden","false");
+  initializeMonthlyYearOptions();
+  loadMonthlyMedals();
+}
+function closeMonthlyMedals() {
+  const modal = document.getElementById("monthlyMedalModal");
+  modal.classList.remove("show");
+  modal.setAttribute("aria-hidden","true");
+}
+function initializeMonthlyYearOptions() {
+  const select = document.getElementById("monthlyYear");
+  if (select.options.length) return;
+  const now = new Date().getFullYear();
+  for (let year = now + 1; year >= 2020; year--) {
+    const option = document.createElement("option");
+    option.value = String(year);
+    option.textContent = `${year}年`;
+    select.appendChild(option);
+  }
+  select.value = String(now);
+}
+async function loadMonthlyMedals() {
+  const state = document.getElementById("monthlyCloudState");
+  const grid = document.getElementById("monthlyYearGrid");
+  if (!(await ensureCloudUser())) {
+    monthlyMedalRows = [];
+    state.textContent = "Supabaseにログインしてください";
+    renderMonthlyYear();
+    return;
+  }
+  if (monthlyLoading) return;
+  monthlyLoading = true;
+  state.textContent = "Supabaseから読み込み中…";
+  try {
+    const {data: rows, error} = await supabaseClient
+      .from("monthly_medals")
+      .select("year,month,medal_number,name,image_url,acquired,updated_at")
+      .eq("year", monthlyYearValue())
+      .order("month",{ascending:true})
+      .order("medal_number",{ascending:true});
+    if (error) throw error;
+    monthlyMedalRows = rows || [];
+    state.textContent = "☁ Supabase同期済み";
+    state.style.color = "green";
+    renderMonthlyYear();
+    if (monthlySelectedMonth) renderMonthlyDetail(monthlySelectedMonth);
+  } catch (error) {
+    console.error("マンスリーメダル読み込みエラー",error);
+    state.textContent = "読み込み失敗：" + (error.message || error);
+    state.style.color = "#b00020";
+    grid.innerHTML = '<div style="grid-column:1/-1;color:#b00020;">Supabaseのテーブル設定を確認してください。</div>';
+  } finally { monthlyLoading = false; }
+}
+function renderMonthlyYear() {
+  const grid = document.getElementById("monthlyYearGrid");
+  const all = [];
+  for (let month=1; month<=12; month++) all.push(...monthlyRowsForMonth(month));
+  const acquired = all.filter(row => row.acquired).length;
+  document.getElementById("monthlyAcquired").textContent = acquired;
+  document.getElementById("monthlyMissing").textContent = 36-acquired;
+  document.getElementById("monthlyRate").textContent = `${Math.round(acquired/36*100)}%`;
+  grid.innerHTML = "";
+  for (let month=1; month<=12; month++) {
+    const rows = monthlyRowsForMonth(month);
+    const done = rows.filter(row=>row.acquired).length;
+    const registered = rows.filter(row=>String(row.name||"").trim() || String(row.image_url||"").trim()).length;
+    const card = document.createElement("div");
+    card.className = "monthly-month-card";
+    const title = document.createElement("div");
+    title.className = "monthly-month-title";
+    title.textContent = `${month}月`;
+    const dots = document.createElement("div");
+    dots.className = "monthly-dots";
+    rows.forEach(row=>{
+      const dot=document.createElement("span");
+      dot.className="monthly-dot"+(row.acquired?" done":((row.name||row.image_url)?" registered":""));
+      dots.appendChild(dot);
+    });
+    const count=document.createElement("div");
+    count.className="monthly-month-count";
+    count.textContent=`取得 ${done}/3 ・ 登録 ${registered}/3`;
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent="詳細・編集";
+    button.addEventListener("click",()=>renderMonthlyDetail(month));
+    card.append(title,dots,count,button);
+    grid.appendChild(card);
+  }
+}
+function renderMonthlyDetail(month) {
+  monthlySelectedMonth=month;
+  const section=document.getElementById("monthlyDetail");
+  section.style.display="block";
+  document.getElementById("monthlyDetailTitle").textContent=`${monthlyYearValue()}年 ${month}月`;
+  const grid=document.getElementById("monthlyDetailGrid");
+  grid.innerHTML="";
+  const rows=monthlyRowsForMonth(month);
+  document.getElementById("monthlyDetailCount").textContent=`取得 ${rows.filter(r=>r.acquired).length}/3`;
+  rows.forEach(row=>{
+    const card=document.createElement("div");
+    card.className="monthly-medal";
+    const heading=document.createElement("strong");
+    heading.textContent=`メダル ${row.medal_number}`;
+    const img=document.createElement("img");
+    img.alt=`${month}月 メダル${row.medal_number}`;
+    img.src=row.image_url || "./noimage.png";
+    img.onerror=()=>{img.onerror=null;img.src="./noimage.png";};
+    const nameLabel=document.createElement("label"); nameLabel.textContent="メダル名";
+    const name=document.createElement("input"); name.type="text"; name.maxLength=120; name.placeholder="メダル名"; name.value=row.name||"";
+    const urlLabel=document.createElement("label"); urlLabel.textContent="画像URL";
+    const url=document.createElement("input"); url.type="url"; url.placeholder="https://..."; url.value=row.image_url||"";
+    url.addEventListener("input",()=>{img.src=url.value.trim()||"./noimage.png";});
+    const acquiredLabel=document.createElement("label"); acquiredLabel.className="monthly-acquired";
+    const acquired=document.createElement("input"); acquired.type="checkbox"; acquired.checked=!!row.acquired;
+    acquiredLabel.append(acquired,document.createTextNode("取得済み"));
+    card.append(heading,img,nameLabel,name,urlLabel,url,acquiredLabel);
+    card.dataset.medalNumber=row.medal_number;
+    grid.appendChild(card);
+  });
+  document.getElementById("monthlyMessage").textContent="";
+  section.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function saveMonthlyDetail() {
+  if (!(await ensureCloudUser())) { alert("先にSupabaseへログインしてください。"); return; }
+  if (!monthlySelectedMonth) return;
+  const button=document.getElementById("monthlySave");
+  const message=document.getElementById("monthlyMessage");
+  button.disabled=true; message.textContent="保存中…";
+  try {
+    const cards=[...document.querySelectorAll("#monthlyDetailGrid .monthly-medal")];
+    const payload=cards.map(card=>({
+      user_id:cloudUser.id,
+      year:monthlyYearValue(),
+      month:monthlySelectedMonth,
+      medal_number:Number(card.dataset.medalNumber),
+      name:card.querySelector('input[type="text"]').value.trim(),
+      image_url:card.querySelector('input[type="url"]').value.trim(),
+      acquired:card.querySelector('input[type="checkbox"]').checked,
+      updated_at:new Date().toISOString()
+    }));
+    const {error}=await supabaseClient.from("monthly_medals").upsert(payload,{onConflict:"user_id,year,month,medal_number"});
+    if(error) throw error;
+    message.textContent="保存しました。PC・iPadで共有されます。";
+    await loadMonthlyMedals();
+  } catch(error) {
+    console.error("マンスリーメダル保存エラー",error);
+    message.textContent="保存できませんでした：" + (error.message||error);
+  } finally {button.disabled=false;}
+}
+document.getElementById("monthlyMedalBtn").addEventListener("click",openMonthlyMedals);
+document.getElementById("monthlyClose").addEventListener("click",closeMonthlyMedals);
+document.getElementById("monthlyMedalModal").addEventListener("click",event=>{
+  if(event.target.id==="monthlyMedalModal") closeMonthlyMedals();
+});
+document.getElementById("monthlyYear").addEventListener("change",()=>{
+  monthlySelectedMonth=null;
+  document.getElementById("monthlyDetail").style.display="none";
+  loadMonthlyMedals();
+});
+document.getElementById("monthlySave").addEventListener("click",saveMonthlyDetail);
 
 
 // =========================
