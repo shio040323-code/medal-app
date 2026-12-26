@@ -693,6 +693,15 @@ style="
 <button id="monthlyMedalBtn" type="button">マンスリー取得状況</button>
 <span id="appVersion" aria-label="アプリ更新番号">v1.1.4</span>
 <button onclick="clearFilters()">□</button>
+<div id="cloudPanel" style="position:relative;display:block;z-index:10;background:#fff;border:1px solid #bbb;border-radius:10px;padding:8px;margin:8px 0 4px;box-shadow:0 1px 5px rgba(0,0,0,.10);font-size:13px;width:100%;max-width:none;box-sizing:border-box;">
+  <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
+  <div id="cloudLoginArea">
+    <input id="cloudEmail" type="email" placeholder="メールアドレス" style="width:145px;max-width:145px;padding:6px;margin:2px;">
+    <input id="cloudPassword" type="password" placeholder="パスワード" style="width:145px;max-width:145px;padding:6px;margin:2px;">
+    <button id="cloudLogin" type="button">Supabaseログイン</button>
+  </div>
+  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
+</div>
 <div class="legend">
   L:ﾗﾝﾄﾞ　S:ｼｰ　B:ﾎﾞﾝﾎﾞﾔｰｼﾞｭ　D:ﾘｿﾞｰﾄﾗｲﾝ　H:ﾎﾃﾙ　A:特別付録　LS:共通
 </div>
@@ -826,15 +835,7 @@ style="
 </div>
 
 <div class="grid" id="grid"></div>
-<div id="cloudPanel" style="position:fixed;right:10px;top:10px;z-index:1500;background:#fff;border:1px solid #bbb;border-radius:10px;padding:8px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:13px;max-width:320px;">
-  <div id="cloudStatus" style="font-weight:bold;margin-bottom:4px;">☁ 未ログイン（2bookは端末内の一時保存）</div>
-  <div id="cloudLoginArea">
-    <input id="cloudEmail" type="email" placeholder="メールアドレス" style="width:145px;max-width:145px;padding:6px;margin:2px;">
-    <input id="cloudPassword" type="password" placeholder="パスワード" style="width:145px;max-width:145px;padding:6px;margin:2px;">
-    <button id="cloudLogin" type="button">Supabaseログイン</button>
-  </div>
-  <button id="cloudLogout" type="button" style="display:none;">ログアウト</button>
-</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const locationGroups = {
@@ -2985,7 +2986,6 @@ function renderMonthlyDetail(month) {
     grid.appendChild(card);
   });
   document.getElementById("monthlyMessage").textContent="";
-  section.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 async function saveMonthlyDetail() {
   if (!(await ensureCloudUser())) { alert("先にSupabaseへログインしてください。"); return; }
